@@ -5,6 +5,8 @@ Module containing support functions for the experiments
 import numpy as np
 import shutil
 from io import StringIO
+from dataclasses import dataclass, field
+from typing import List
 
 
 class Logger:
@@ -140,3 +142,81 @@ def check_total_assigned(
         True is they match
     """
     return tasks == np.sum(assignment)
+
+
+@dataclass
+class RoundMetrics:
+    """
+    Captures per-round performance metrics for Smart FLEAT experiments.
+
+    Attributes
+    ----------
+    round_id : int
+        FL round index
+    total_cost : float
+        Total energy cost of this round's assignment
+    participation_rate : float
+        Fraction of devices that received at least one task
+    energy_efficiency : float
+        Tasks completed per unit of total energy cost
+    active_devices : List[int]
+        Device indices that participated (assignment > 0)
+    deferred_devices : List[int]
+        Device indices that were deferred (assignment == 0)
+    mean_battery : float
+        Average battery level across all devices at round start
+    """
+    round_id: int
+    total_cost: float
+    participation_rate: float
+    energy_efficiency: float
+    active_devices: List[int] = field(default_factory=list)
+    deferred_devices: List[int] = field(default_factory=list)
+    mean_battery: float = 0.0
+
+
+def compute_energy_efficiency(
+        tasks: int,
+        total_cost: float
+        ) -> float:
+    """
+    Computes tasks completed per unit of total energy cost.
+
+    Parameters
+    ----------
+    tasks : int
+        Total number of tasks assigned
+    total_cost : float
+        Total energy/cost incurred
+
+    Returns
+    -------
+    float
+        Energy efficiency (tasks / cost); 0.0 if cost is zero
+    """
+    if total_cost <= 0.0:
+        return 0.0
+    return float(tasks) / float(total_cost)
+
+
+def compute_participation_rate(
+        assignment: np.ndarray
+        ) -> float:
+    """
+    Computes the fraction of devices that received at least one task.
+
+    Parameters
+    ----------
+    assignment : np.ndarray(shape=(resources,))
+        Number of tasks assigned to each device
+
+    Returns
+    -------
+    float
+        Participation rate in [0.0, 1.0]
+    """
+    n_devices = len(assignment)
+    if n_devices == 0:
+        return 0.0
+    active = int(np.sum(assignment > 0))
+    return active / n_devices

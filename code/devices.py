@@ -3,11 +3,37 @@ Module to generate devices with different cost functions.
 """
 
 import numpy as np
+from dataclasses import dataclass
 
 
 # Lower and upper limits of the uniform distribution used for sampling
 low_random = 1
 high_random = 10
+
+
+@dataclass
+class DeviceEnergyProfile:
+    """
+    Captures the energy characteristics of a single FL device.
+
+    Used by DETA-PS to scale cost functions dynamically based on
+    real-time battery state.
+
+    Attributes
+    ----------
+    device_id : int
+        Unique device identifier
+    battery_level : float
+        Current battery level in [0.0, 1.0]
+    charging : bool
+        True if the device is currently charging
+    energy_per_task : float
+        Baseline energy fraction consumed per task
+    """
+    device_id: int
+    battery_level: float
+    charging: bool
+    energy_per_task: float
 
 
 def create_linear_costs(
@@ -255,3 +281,53 @@ def create_random_costs(
               f'. RNG seed = {rng_seed}')
     # Fills row in the matrix
     matrix[index][:] = values
+
+
+def create_dynamic_costs(
+        rng_seed,
+        matrix,
+        index,
+        tau,
+        battery_level,
+        verbose=False
+        ):
+    """
+    Fills a row of the Cost matrix scaled by the device's current battery level.
+
+    Uses a linear cost base and multiplies by an inverse-battery factor so
+    that lower battery devices appear more expensive (discouraged by schedulers).
+
+    Parameters
+    ----------
+    rng_seed : int
+        Seed to the random number generator
+    matrix : np.ndarray
+        Matrix of costs
+    index : int
+        Row of the matrix to fill
+    tau : int
+        Size of the row to fill (number of tasks)
+    battery_level : float
+        Current battery level in [0.0, 1.0]; lower values inflate costs
+    verbose : boolean (default False)
+        True if information of the device should be printed
+
+    Notes
+    -----
+    Base function: f(x) = a + b*x (linear).
+    Energy scale factor: 1 + (1 - battery_level), so a fully charged device
+    (battery=1.0) has scale=1.0, while a depleted device (battery=0.0) has
+    scale=2.0 — doubling effective cost.
+    """
+    # Sets RNG seed
+    np.random.seed(rng_seed)
+    # Generates alpha and beta
+    alpha, beta = np.random.uniform(low_random, high_random, 2)
+    # Scale cost by inverse battery: depleted devices cost more
+    scale = 1.0 + (1.0 - float(np.clip(battery_level, 0.0, 1.0)))
+    if verbose:
+        print(f'[{index}] - Creating dynamic costs with f(x) =' +
+              f' {scale:.3f} * ({alpha} + {beta}*x)' +
+              f', battery={battery_level:.3f}. RNG seed = {rng_seed}')
+    # Fills row in the matrix with scaled linear costs
+    matrix[index][:] = [scale * (alpha + beta * x) for x in range(tau + 1)]

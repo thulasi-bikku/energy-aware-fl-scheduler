@@ -9,6 +9,15 @@ import code.devices as devices
 import code.schedulers as schedulers
 import code.support as support
 
+# Smart FLEAT test suites
+from tests.test_energy_monitor import (
+    TestDeviceEnergyState, TestEnergyMonitor
+)
+from tests.test_deta_ps import TestDETAConfig, TestDETAScheduler
+from tests.test_epga import TestEPGAConfig, TestEPGAggregator
+from tests.test_pfts import TestEnergyPatternPredictor, TestPFTSScheduler
+from tests.test_smart_fleat import TestSmartFLEATScheduler
+
 
 class TestDevice(unittest.TestCase):
     def setUp(self):
